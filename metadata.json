@@ -1,0 +1,10 @@
+{
+  "name": "PACE LAB",
+  "description": "실시간 GPS 러닝 측정, 규칙 기반 음성 코칭, Gemini AI 맞춤 훈련 인사이트를 제공하는 러닝 코치 앱",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

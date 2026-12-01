@@ -1,0 +1,227 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid',
+        'displayName',
+        'email',
+        'targetDistanceKm',
+        'targetPaceSecPerKm',
+        'paceToleranceSec',
+        'voiceCooldownSec',
+        'voiceCoachingEnabled',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'displayName',
+        'email',
+        'targetDistanceKm',
+        'targetPaceSecPerKm',
+        'paceToleranceSec',
+        'voiceCooldownSec',
+        'voiceCoachingEnabled',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.uid is string
+      && data.uid == userId
+      && data.uid == request.auth.uid
+      && data.displayName is string
+      && data.displayName.size() >= 1
+      && data.displayName.size() <= 80
+      && data.email is string
+      && data.email.size() >= 3
+      && data.email.size() <= 160
+      && (data.targetDistanceKm is int || data.targetDistanceKm is float)
+      && data.targetDistanceKm >= 0.5
+      && data.targetDistanceKm <= 200
+      && (data.targetPaceSecPerKm is int || data.targetPaceSecPerKm is float)
+      && data.targetPaceSecPerKm >= 150
+      && data.targetPaceSecPerKm <= 900
+      && (data.paceToleranceSec is int || data.paceToleranceSec is float)
+      && data.paceToleranceSec >= 5
+      && data.paceToleranceSec <= 120
+      && (data.voiceCooldownSec is int || data.voiceCooldownSec is float)
+      && data.voiceCooldownSec >= 10
+      && data.voiceCooldownSec <= 300
+      && data.voiceCoachingEnabled is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: RunRecord
+    function isValidRunRecord(data, userId) {
+      return data.keys().hasAll([
+        'userId',
+        'source',
+        'startedAtIso',
+        'distanceMeters',
+        'elapsedSeconds',
+        'avgPaceSecPerKm',
+        'notes',
+        'validGpsPointsCount',
+        'coachingAlertsCount',
+        'aiSummary',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'userId',
+        'source',
+        'startedAtIso',
+        'distanceMeters',
+        'elapsedSeconds',
+        'avgPaceSecPerKm',
+        'runType',
+        'notes',
+        'validGpsPointsCount',
+        'coachingAlertsCount',
+        'aiSummary',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.userId is string
+      && data.userId == userId
+      && data.userId == request.auth.uid
+      && data.source is string
+      && data.source in ['gps', 'manual']
+      && data.startedAtIso is string
+      && data.startedAtIso.size() >= 10
+      && data.startedAtIso.size() <= 40
+      && (data.distanceMeters is int || data.distanceMeters is float)
+      && data.distanceMeters > 0
+      && data.distanceMeters <= 300000
+      && (data.elapsedSeconds is int || data.elapsedSeconds is float)
+      && data.elapsedSeconds > 0
+      && data.elapsedSeconds <= 86400
+      && (data.avgPaceSecPerKm is int || data.avgPaceSecPerKm is float)
+      && data.avgPaceSecPerKm > 0
+      && data.avgPaceSecPerKm <= 3600
+      && (!('runType' in data) || (data.runType is string && data.runType.size() <= 40))
+      && data.notes is string
+      && data.notes.size() <= 280
+      && data.validGpsPointsCount is int
+      && data.validGpsPointsCount >= 0
+      && data.validGpsPointsCount <= 100000
+      && data.coachingAlertsCount is int
+      && data.coachingAlertsCount >= 0
+      && data.coachingAlertsCount <= 1000
+      && data.aiSummary is string
+      && data.aiSummary.size() <= 1200
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Private User Profile collection (PII isolated to owner)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'targetDistanceKm',
+          'targetPaceSecPerKm',
+          'paceToleranceSec',
+          'voiceCooldownSec',
+          'voiceCoachingEnabled',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      // Runner's GPS and manually entered running sessions
+      match /runs/{runId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(runId) && isOwner(userId);
+        allow list: if isSignedIn() && isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(runId)
+          && isOwner(userId)
+          && isValidRunRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(runId)
+          && isOwner(userId)
+          && isValidRunRecord(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().source == existing().source
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (
+              existing().source == 'manual'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'startedAtIso',
+                'distanceMeters',
+                'elapsedSeconds',
+                'avgPaceSecPerKm',
+                'runType',
+                'notes',
+                'updatedAt'
+              ])
+            )
+            || incoming().diff(existing()).affectedKeys().hasOnly(['runType', 'notes', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['aiSummary', 'updatedAt'])
+          )
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(runId)
+          && isOwner(userId)
+          && existing().userId == request.auth.uid;
+      }
+    }
+  }
+}

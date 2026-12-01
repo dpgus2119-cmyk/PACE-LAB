@@ -1,0 +1,170 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private runner profile and target pacing/coaching configuration.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase user UID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Runner display name."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Verified account email address."
+        },
+        "targetDistanceKm": {
+          "type": "number",
+          "description": "Target running distance in kilometers."
+        },
+        "targetPaceSecPerKm": {
+          "type": "number",
+          "description": "Target pace in seconds per kilometer."
+        },
+        "paceToleranceSec": {
+          "type": "number",
+          "description": "Allowed pace deviation in seconds per kilometer before voice coaching triggers."
+        },
+        "voiceCooldownSec": {
+          "type": "number",
+          "description": "Minimum cooldown seconds between voice coaching announcements."
+        },
+        "voiceCoachingEnabled": {
+          "type": "boolean",
+          "description": "Whether SpeechSynthesis voice coaching is enabled."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "targetDistanceKm",
+        "targetPaceSecPerKm",
+        "paceToleranceSec",
+        "voiceCooldownSec",
+        "voiceCoachingEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RunRecord": {
+      "title": "RunRecord",
+      "description": "A completed running session, either measured via GPS or manually entered by the user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner user UID."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["gps", "manual"],
+          "description": "Origin of the running record: gps or manual user entry."
+        },
+        "startedAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40,
+          "description": "ISO-8601 timestamp when the run started."
+        },
+        "distanceMeters": {
+          "type": "number",
+          "description": "Total measured or user-entered distance in meters."
+        },
+        "elapsedSeconds": {
+          "type": "number",
+          "description": "Total active duration in seconds."
+        },
+        "avgPaceSecPerKm": {
+          "type": "number",
+          "description": "Average pace in seconds per kilometer derived from distance and duration."
+        },
+        "runType": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional running session type label (e.g., 이지 런, 템포 런, 인터벌, 트레드밀)."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 280,
+          "description": "Optional runner notes."
+        },
+        "validGpsPointsCount": {
+          "type": "integer",
+          "description": "Number of accepted GPS points for GPS runs (0 for manual entries)."
+        },
+        "coachingAlertsCount": {
+          "type": "integer",
+          "description": "Number of deterministic rule-based voice coaching alerts triggered."
+        },
+        "aiSummary": {
+          "type": "string",
+          "maxLength": 1200,
+          "description": "Optional Gemini-generated post-run advice text."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "source",
+        "startedAtIso",
+        "distanceMeters",
+        "elapsedSeconds",
+        "avgPaceSecPerKm",
+        "notes",
+        "validGpsPointsCount",
+        "coachingAlertsCount",
+        "aiSummary",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private runner profile and target settings owned exclusively by userId."
+    },
+    "/users/{userId}/runs/{runId}": {
+      "schema": {
+        "$ref": "#/entities/RunRecord"
+      },
+      "description": "Runner's completed GPS runs and manually entered historical runs."
+    }
+  }
+}
