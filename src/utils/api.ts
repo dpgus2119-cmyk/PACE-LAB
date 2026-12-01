@@ -27,11 +27,11 @@ async function parseJsonResponseSafely<T>(res: Response): Promise<T> {
     rawBody.trimStart().toLowerCase().startsWith('<html');
 
   if (looksLikeHtml || !contentType.includes('application/json')) {
-    throw new ApiClientError(
-      `API 서버가 JSON 대신 HTML/비정상 응답을 반환했습니다 (HTTP ${res.status}). 백엔드 라우트 연결 상태를 확인해 주세요.`,
-      res.status || 502,
-      'NON_JSON_RESPONSE',
-    );
+    const message =
+      res.status === 404
+        ? '백엔드 API 서버(/api/*)를 찾을 수 없습니다 (HTTP 404). GitHub Pages 같은 정적 호스팅 환경에서는 서버 API와 Gemini AI 호출을 위해 별도 백엔드 서버 연결이 필요합니다.'
+        : `API 서버가 JSON 대신 HTML/비정상 응답을 반환했습니다 (HTTP ${res.status}). 백엔드 라우트 연결 상태를 확인해 주세요.`;
+    throw new ApiClientError(message, res.status || 502, 'NON_JSON_RESPONSE');
   }
 
   let parsed: unknown;
@@ -148,7 +148,7 @@ export function describeApiError(err: unknown, fallbackMessage: string): Classif
       case 'INVALID_JSON_RESPONSE':
         return {
           code: err.code,
-          categoryLabel: '서버 응답 형식 오류',
+          categoryLabel: '백엔드 API 미연결 / 응답 오류',
           message: err.message,
           isUnconfigured: false,
         };

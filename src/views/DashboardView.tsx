@@ -11,10 +11,11 @@ import {
   isSameLocalDay,
 } from '../utils/format';
 import { computeAveragePace } from '../utils/gps';
-import { apiGetJson } from '../utils/api';
+import { apiGetJson, describeApiError } from '../utils/api';
 import { AiCoachWidget } from '../components/dashboard/AiCoachWidget';
 import { RunningLabPanel } from '../components/dashboard/RunningLabPanel';
 import { RacePlannerPanel } from '../components/dashboard/RacePlannerPanel';
+import heroRunnerImage from '../assets/images/pace_lab_hero_runner_1796143709697.jpg';
 
 interface DashboardViewProps {
   user: User | null;
@@ -52,15 +53,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [imgError, setImgError] = useState(false);
   const [sectionFilter, setSectionFilter] = useState<LabSectionFilter>('all');
   const [aiAvailable, setAiAvailable] = useState<boolean | null>(null);
+  const [aiStatusError, setAiStatusError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     apiGetJson<{ available?: boolean }>('/api/coach/status')
       .then((data) => {
-        if (active) setAiAvailable(Boolean(data.available));
+        if (!active) return;
+        setAiAvailable(Boolean(data.available));
+        setAiStatusError(null);
       })
-      .catch(() => {
-        if (active) setAiAvailable(false);
+      .catch((err) => {
+        if (!active) return;
+        const classified = describeApiError(err, '백엔드 AI API 상태를 확인할 수 없습니다.');
+        setAiAvailable(false);
+        setAiStatusError(`${classified.categoryLabel}: ${classified.message}`);
       });
     return () => {
       active = false;
@@ -128,7 +135,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="lg:col-span-5 relative rounded-2xl overflow-hidden border border-[#242830] bg-[#111317] min-h-[220px]">
           {!imgError ? (
             <img
-              src="/src/assets/images/pace_lab_hero_runner_1796143709697.jpg"
+              src={heroRunnerImage}
               alt="야간 트랙을 달리는 러너"
               referrerPolicy="no-referrer"
               onError={() => setImgError(true)}
@@ -378,6 +385,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             profile={profile}
             runs={runs}
             aiAvailable={aiAvailable}
+            aiStatusError={aiStatusError}
             onNavigate={onNavigate}
           />
         )}
@@ -387,6 +395,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             profile={profile}
             runs={runs}
             aiAvailable={aiAvailable}
+            aiStatusError={aiStatusError}
             onNavigate={onNavigate}
           />
         )}
@@ -396,6 +405,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             profile={profile}
             runs={runs}
             aiAvailable={aiAvailable}
+            aiStatusError={aiStatusError}
             onApplyRaceGoalToProfile={onApplyRaceGoal}
           />
         )}

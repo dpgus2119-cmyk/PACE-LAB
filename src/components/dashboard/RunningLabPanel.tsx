@@ -9,6 +9,7 @@ interface RunningLabPanelProps {
   profile: RunnerProfile;
   runs: RunRecord[];
   aiAvailable: boolean | null;
+  aiStatusError?: string | null;
   onNavigate: (tab: NavTab) => void;
 }
 
@@ -25,6 +26,7 @@ export const RunningLabPanel: React.FC<RunningLabPanelProps> = ({
   profile,
   runs,
   aiAvailable,
+  aiStatusError,
   onNavigate,
 }) => {
   const [useDemoInLab, setUseDemoInLab] = useState(false);
@@ -80,7 +82,10 @@ export const RunningLabPanel: React.FC<RunningLabPanelProps> = ({
     setAiError(null);
 
     if (aiAvailable === false) {
-      setAiError('서버 Gemini API가 미연결 상태입니다. 통계 시각화는 실제 규칙 계산으로만 표시됩니다.');
+      setAiError(
+        aiStatusError ||
+          '서버 Gemini API가 미연결 상태입니다. 통계 시각화는 실제 규칙 계산으로만 표시됩니다.',
+      );
       return;
     }
 

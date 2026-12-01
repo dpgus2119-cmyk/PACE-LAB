@@ -9,6 +9,7 @@ interface AiCoachWidgetProps {
   profile: RunnerProfile;
   runs: RunRecord[];
   aiAvailable: boolean | null;
+  aiStatusError?: string | null;
   onNavigate: (tab: NavTab) => void;
 }
 
@@ -28,6 +29,7 @@ export const AiCoachWidget: React.FC<AiCoachWidgetProps> = ({
   profile,
   runs,
   aiAvailable,
+  aiStatusError,
   onNavigate,
 }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -133,7 +135,7 @@ export const AiCoachWidget: React.FC<AiCoachWidgetProps> = ({
     setMessages(nextList);
     setInput('');
 
-    if (aiAvailable === false) {
+    if (aiAvailable === false && !aiStatusError) {
       setMessages((prev) => [
         ...prev,
         {
@@ -158,7 +160,11 @@ export const AiCoachWidget: React.FC<AiCoachWidgetProps> = ({
             <div className="flex items-center gap-2 text-xs text-[#9AA1AC] mb-1">
               <Sparkles className="w-3.5 h-3.5 text-[#B8FF2C]" />
               <span className="font-semibold text-[#B8FF2C]">
-                {aiAvailable === false ? '프리뷰 모드 · AI 미연결' : '실제 Gemini AI 코칭'}
+                {aiAvailable === false
+                  ? aiStatusError
+                    ? '백엔드 AI API 미연결'
+                    : '프리뷰 모드 · AI 미연결'
+                  : '실제 Gemini AI 코칭'}
               </span>
               <span aria-hidden="true">·</span>
               <span>실제 기록 {runs.length}건 기반</span>
@@ -187,7 +193,9 @@ export const AiCoachWidget: React.FC<AiCoachWidgetProps> = ({
         {aiAvailable === false && (
           <div className="bg-amber-950/30 border border-amber-500/40 rounded-xl p-3 flex items-start gap-2.5 text-xs text-amber-100">
             <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
-            <span>서버 Gemini API가 비활성화되어 프리뷰 모드로 동작합니다.</span>
+            <span>
+              {aiStatusError || '서버 Gemini API가 비활성화되어 프리뷰 모드로 동작합니다.'}
+            </span>
           </div>
         )}
 

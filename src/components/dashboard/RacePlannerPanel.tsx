@@ -9,6 +9,7 @@ interface RacePlannerPanelProps {
   profile: RunnerProfile;
   runs: RunRecord[];
   aiAvailable: boolean | null;
+  aiStatusError?: string | null;
   onApplyRaceGoalToProfile: (distanceKm: number, paceSecPerKm: number) => Promise<void>;
 }
 
@@ -20,6 +21,7 @@ function getDefaultRaceDate(): string {
 export const RacePlannerPanel: React.FC<RacePlannerPanelProps> = ({
   runs,
   aiAvailable,
+  aiStatusError,
   onApplyRaceGoalToProfile,
 }) => {
   const [raceName, setRaceName] = useState('10K 로드 레이스');
@@ -50,7 +52,9 @@ export const RacePlannerPanel: React.FC<RacePlannerPanelProps> = ({
     setAppliedSuccess(false);
 
     if (aiAvailable === false) {
-      setErrorText('서버 Gemini AI 기능이 연결되지 않아 맞춤 훈련 계획을 생성할 수 없습니다.');
+      setErrorText(
+        aiStatusError || '서버 Gemini AI 기능이 연결되지 않아 맞춤 훈련 계획을 생성할 수 없습니다.',
+      );
       return;
     }
 
@@ -96,7 +100,11 @@ export const RacePlannerPanel: React.FC<RacePlannerPanelProps> = ({
           <div className="flex items-center gap-2 text-xs text-[#9AA1AC] mb-1">
             <Flag className="w-3.5 h-3.5 text-[#B8FF2C]" />
             <span className="font-semibold text-[#B8FF2C]">
-              {aiAvailable === false ? '프리뷰 모드 · AI 미연결' : 'Gemini AI 주기화 플래너'}
+              {aiAvailable === false
+                ? aiStatusError
+                  ? '백엔드 AI API 미연결'
+                  : '프리뷰 모드 · AI 미연결'
+                : 'Gemini AI 주기화 플래너'}
             </span>
             <span aria-hidden="true">·</span>
             <span>실제 기록 {runs.length}건 참고</span>
